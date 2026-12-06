@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>社会 暗記トレーニング</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+/* VOICE: 塾の自習室で使う、きびきびした単語カード。子どもが一人で回せる。
+   IDEA: 赤シート — 赤い答えを赤いシートで隠し、めくって確かめる。
+   PICTURE: 実際のプリントの地図。問題の番号に赤い輪が光る。
+   COLOUR and TYPE: 白い紙・墨色・赤シートの赤 #e2231a。正解だけ緑。Zen Maru Gothic。
+   LAYOUT: 上に科目カード、選ぶと一列のクイズ画面。スマホ縦持ち優先。 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16161a);--ink:light-dark(#1c1c22,#ececf0);--sub:light-dark(#62626c,#a3a3ad);--line:light-dark(#e3e3e8,#2e2e36);--panel:light-dark(#f4f4f6,#202026);--red:#e2231a;--redsoft:light-dark(#fde8e7,#3a1a19);--ok:light-dark(#15803d,#4ade80);--oksoft:light-dark(#e3f5e9,#14321f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN","BIZ UDPGothic","Hiragino Sans","Yu Gothic",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.wrap{max-width:860px;margin:0 auto;padding:0 max(4vw,14px) 48px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-bottom:6px solid var(--red);background:var(--bg)}
+header .wrap{display:flex;align-items:center;gap:12px;padding-top:16px;padding-bottom:14px}
+.brand{font-weight:900;font-size:clamp(22px,4.6vw,30px);line-height:1.1;letter-spacing:.02em;margin:0;flex:1}
+.brand small{display:block;font-size:13px;font-weight:500;color:var(--sub);letter-spacing:0;margin-top:4px}
+.home-btn{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 16px;min-height:44px;font-weight:700}
+</style>
+<header><div class="wrap">
+  <h1 class="brand">社会 暗記トレーニング<small id="tagline">地理と歴史を、地図とカードで。</small></h1>
+  <button class="home-btn" id="homeBtn" hidden>もどる</button>
+</div></header>
+
+<style>
+.sec{margin-top:26px}
+.sec h2{font-size:20px;margin:0 0 10px;display:flex;align-items:baseline;gap:10px}
+.sec h2 span{font-size:13px;color:var(--sub);font-weight:500}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:10px}
+.card{position:relative;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:14px 14px 12px;min-height:96px;display:flex;flex-direction:column;gap:6px;transition:transform .15s,border-color .15s}
+.card:hover{border-color:var(--red);transform:translateY(-2px)}
+.card b{font-size:17px;line-height:1.3}
+.card .meta{font-size:13px;color:var(--sub)}
+.meter{height:8px;border-radius:99px;background:var(--panel);overflow:hidden;margin-top:auto}
+.meter i{display:block;height:100%;background:var(--ok);border-radius:99px}
+.weak{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:20px;padding:14px 16px;border-radius:14px;background:var(--redsoft)}
+.weak p{margin:0;flex:1 1 220px}
+.weak b{color:var(--red);font-size:22px}
+.pill{border:0;background:var(--red);color:#fff;font-weight:700;border-radius:999px;padding:10px 20px;min-height:44px}
+.pill.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.note{font-size:13px;color:var(--sub);margin-top:28px}
+</style>
+<main class="wrap" id="home">
+  <div class="weak" id="weakBox"></div>
+  <section class="sec"><h2>地理<span>地図の番号を見て答える</span></h2><div class="grid" id="geoGrid"></div></section>
+  <section class="sec"><h2>歴史<span>人物・年代</span></h2><div class="grid" id="histGrid"></div></section>
+  <section class="sec"><h2>伝統行事<span>祭りと地域</span></h2><div class="grid" id="festGrid"></div></section>
+  <p class="note">問題はアップロードされたプリント（ちびむすドリルの地理テスト・祭りプリント、「まるっとチェック 社会」巻末の歴史人物・歴史年代）から作っています。成績はこの端末のブラウザにだけ保存されます。<button class="pill ghost" id="resetBtn" style="margin-left:6px;padding:4px 12px;min-height:32px;font-size:13px">記録を消す</button></p>
+</main>
+
+<style>
+.setup h2{font-size:clamp(24px,5vw,32px);margin:22px 0 4px;line-height:1.15}
+.setup .lead{color:var(--sub);margin:0 0 18px}
+.label{font-size:13px;color:var(--sub);margin:18px 0 8px;font-weight:700}
+.modes{display:grid;gap:8px}
+.mode{display:flex;gap:12px;align-items:center;text-align:left;border:2px solid var(--line);background:var(--bg);border-radius:14px;padding:12px 14px;min-height:60px}
+.mode[aria-pressed=true]{border-color:var(--red);background:var(--redsoft)}
+.mode b{display:block}.mode span{font-size:13px;color:var(--sub)}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{border:2px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 18px;min-height:44px;font-weight:700}
+.seg button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.go{margin-top:24px;width:100%;font-size:18px;padding:14px;min-height:56px;border-radius:14px}
+</style>
+<main class="wrap setup" id="setup" hidden></main>
+
+<style>
+.qtop{display:flex;align-items:center;gap:12px;margin:16px 0 10px;font-size:14px;color:var(--sub)}
+.bar{flex:1;height:8px;background:var(--panel);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--red);transition:width .3s}
+.qtext{font-size:clamp(18px,4.4vw,22px);font-weight:700;line-height:1.5;margin:6px 0 12px;text-wrap:pretty}
+.qtext .big{font-size:clamp(30px,8vw,44px);color:var(--red);letter-spacing:.04em}
+.map{position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:manipulation}
+.map .in{position:absolute;top:0;transition:left .35s,top .35s,width .35s}
+.map img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}
+.ring{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border:4px solid var(--red);border-radius:50%;pointer-events:none;box-shadow:0 0 0 4px rgba(226,35,26,.18);animation:pulse 1.4s ease-in-out infinite}
+.ring.ok{border-color:#16a34a;box-shadow:0 0 0 4px rgba(22,163,74,.2);animation:none}
+.ring.pick{border-color:#2563eb;border-style:dashed;animation:none}
+@keyframes pulse{50%{transform:scale(1.18)}}
+.zoom{position:absolute;right:8px;bottom:8px;border:0;background:rgba(28,28,34,.82);color:#fff;border-radius:999px;padding:6px 14px;min-height:40px;font-size:14px;font-weight:700}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.choices.one{grid-template-columns:minmax(0,1fr)}
+.ch{border:2px solid var(--line);background:var(--bg);border-radius:12px;padding:12px;min-height:56px;font-size:17px;font-weight:700;line-height:1.35;text-align:center}
+.ch:hover:not(:disabled){border-color:var(--ink)}
+.ch.ok{border-color:var(--ok);background:var(--oksoft);color:var(--ok)}
+.ch.ng{border-color:var(--red);background:var(--redsoft);color:var(--red)}
+.ch:disabled{cursor:default}
+.ch small{display:block;font-size:12px;font-weight:500;color:var(--sub)}
+.sheetbox{position:relative;margin-top:12px;border:2px solid var(--line);border-radius:14px;padding:18px;min-height:96px;overflow:hidden;cursor:pointer}
+.sheetbox .ans{color:var(--red)}
+.red{position:absolute;inset:0;background:var(--red);display:grid;place-items:center;color:#fff;font-weight:700;transition:transform .45s cubic-bezier(.6,.1,.3,1)}
+.sheetbox.open .red{transform:translateX(102%)}
+.ans .nm{font-size:clamp(24px,6vw,32px);font-weight:900;line-height:1.25}
+.ans .fu{font-size:14px;color:var(--sub)}
+.ans .ex{font-size:15px;color:var(--ink);margin-top:6px}
+.fb{margin-top:12px;padding:14px 16px;border-radius:14px;background:var(--panel)}
+.fb .v{font-weight:900;font-size:20px}
+.fb .v.ok{color:var(--ok)}.fb .v.ng{color:var(--red)}
+.fb .nm{font-size:22px;font-weight:900}
+.fb .fu{font-size:14px;color:var(--sub);margin-left:6px}
+.fb .ex{margin-top:6px;font-size:15px}
+.fb .goro{margin-top:8px;padding:8px 12px;border-left:4px solid var(--red);background:var(--bg);border-radius:6px;font-weight:700}
+.acts{display:flex;gap:8px;margin-top:12px}
+.acts button{flex:1}
+.selfbtn{border:2px solid var(--line);background:var(--bg);border-radius:12px;min-height:56px;font-weight:900;font-size:18px}
+.selfbtn.o{border-color:var(--ok);color:var(--ok)}.selfbtn.x{border-color:var(--red);color:var(--red)}
+.order{display:grid;gap:8px;margin-top:12px}
+.order .ch{text-align:left;display:flex;gap:10px;align-items:center}
+.order .ch .n{flex:none;width:32px;height:32px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:15px}
+.order .ch.sel .n{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.kbd{font-size:12px;color:var(--sub);margin-top:14px;text-align:center}
+@media(max-width:520px){.choices{grid-template-columns:minmax(0,1fr)}.kbd{display:none}}
+</style>
+<main class="wrap" id="quiz" hidden></main>
+
+<style>
+.result h2{font-size:clamp(28px,6vw,40px);margin:24px 0 2px;line-height:1.1}
+.score{font-size:clamp(56px,16vw,96px);font-weight:900;color:var(--red);line-height:1}
+.score small{font-size:.35em;color:var(--sub)}
+.misslist{list-style:none;padding:0;margin:16px 0;display:grid;gap:6px}
+.misslist li{padding:10px 14px;border-radius:10px;background:var(--panel);display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.misslist .q{flex:1 1 220px;font-size:14px;color:var(--sub)}
+.misslist .a{font-weight:900;color:var(--red)}
+</style>
+<main class="wrap result" id="result" hidden></main>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const KEY = 'shakai-anki-v1';
+let ST = {};
+try { ST = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { ST = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) {} };
+const mark = (id, ok) => { const s = ST[id] || (ST[id] = { c: 0, w: 0, l: 0 }); ok ? s.c++ : s.w++; s.l = ok ? 1 : 0; save(); };
+const isWeak = id => ST[id] && ST[id].l === 0;
+const mastered = ids => ids.filter(id => ST[id] && ST[id].l === 1).length;
+
+let D = null, deck = null, cfg = null, Q = null;
+
+// ---------- deck definitions ----------
+function decks() {
+  const out = [];
+  for (const g of D.geo) {
+    const modes = [
+      { k: 'map4', t: '地図 → 名前（4択）', s: '光っている番号の名前を選ぶ' },
+      { k: 'tap', t: '名前 → 地図（タップ）', s: '名前を見て、地図の場所をタップ' },
+      { k: 'card', t: '赤シートカード', s: '紙に書いてから、めくって自己採点' },
+    ];
+    if (g.id.startsWith('koen')) modes.splice(1, 0, { k: 'desc4', t: '特ちょう → 名前（4択）', s: '説明文から国立公園を当てる' });
+    out.push({ id: g.id, sec: 'geo', title: g.title, items: g.items, map: g, modes });
+  }
+  out.push({ id: 'people', sec: 'hist', title: '歴史人物', items: D.people, modes: [
+    { k: 'p4', t: '説明 → 人物（4択）', s: '近い時代の人物から選ぶ' },
+    { k: 'card', t: '赤シートカード', s: '紙に漢字で書いてから、めくって自己採点' }] });
+  out.push({ id: 'years', sec: 'hist', title: '歴史年代', items: D.years, modes: [
+    { k: 'y4', t: 'できごと → 年号（4択）', s: '答えのあとに語呂合わせ' },
+    { k: 'e4', t: '年号 → できごと（4択）', s: '年号を見てできごとを選ぶ' },
+    { k: 'sort', t: '古い順にならべかえ', s: '4つのできごとを年代順にタップ' },
+    { k: 'card', t: '赤シートカード', s: '年号を書いてから、めくって確認' }] });
+  out.push({ id: 'fest', sec: 'fest', title: '有名な祭り・伝統行事', items: D.fest, modes: [
+    { k: 'f4', t: '説明 → 祭り（4択）', s: '説明文から祭りを当てる' },
+    { k: 'r4', t: '祭り → 地域（4択）', s: '祭りが行われる場所を選ぶ' },
+    { k: 'card', t: '赤シートカード', s: '祭りと地域をセットで覚える' }] });
+  return out;
+}
+let DECKS = [];
+
+// ---------- home ----------
+function showView(v) {
+  for (const id of ['home', 'setup', 'quiz', 'result']) $('#' + id).hidden = id !== v;
+  $('#homeBtn').hidden = v === 'home';
+  window.scrollTo(0, 0);
+}
+function renderHome() {
+  const card = d => {
+    const ids = d.items.map(i => i.id), m = mastered(ids), w = ids.filter(isWeak).length;
+    return `<button class="card" data-deck="${d.id}"><b>${esc(d.title)}</b>
+      <span class="meta">${ids.length}問 ・ 覚えた ${m}${w ? ` ・ <span style="color:var(--red)">苦手 ${w}</span>` : ''}</span>
+      <span class="meter"><i style="width:${Math.round(m / ids.length * 100)}%"></i></span></button>`;
+  };
+  $('#geoGrid').innerHTML = DECKS.filter(d => d.sec === 'geo').map(card).join('');
+  $('#histGrid').innerHTML = DECKS.filter(d => d.sec === 'hist').map(card).join('');
+  $('#festGrid').innerHTML = DECKS.filter(d => d.sec === 'fest').map(card).join('');
+  const all = DECKS.flatMap(d => d.items.map(i => i.id)), weak = all.filter(isWeak).length, done = mastered(all);
+  $('#weakBox').innerHTML = `<p>全 ${all.length} 問のうち <b>${done}</b> 問を覚えました。${weak ? `まちがえたままの問題が <b>${weak}</b> 問あります。` : 'まちがえた問題はありません。'}</p>
+    ${weak ? '<button class="pill" id="weakAll">苦手をまとめて復習</button>' : ''}`;
+  showView('home');
+}
+
+// ---------- setup ----------
+function openSetup(d) {
+  deck = d;
+  cfg = cfg && cfg.deck === d.id ? cfg : { deck: d.id, mode: d.modes[0].k, n: 10, weak: false };
+  const weakN = d.items.filter(i => isWeak(i.id)).length;
+  $('#setup').innerHTML = `<h2>${esc(d.title)}</h2><p class="lead">${d.items.length}問 ・ 覚えた ${mastered(d.items.map(i => i.id))}</p>
+    <div class="label">やりかた</div>
+    <div class="modes">${d.modes.map(m => `<button class="mode" data-mode="${m.k}" aria-pressed="${cfg.mode === m.k}"><div><b>${m.t}</b><span>${m.s}</span></div></button>`).join('')}</div>
+    <div class="label">問題数</div>
+    <div class="seg" id="nseg">${[10, 20, 0].map(n => `<button data-n="${n}" aria-pressed="${cfg.n === n}">${n ? n + '問' : 'ぜんぶ'}</button>`).join('')}</div>
+    <div class="label">出題範囲</div>
+    <div class="seg" id="wseg"><button data-w="0" aria-pressed="${!cfg.weak}">すべて</button><button data-w="1" aria-pressed="${cfg.weak}" ${weakN ? '' : 'disabled style="opacity:.45"'}>苦手だけ（${weakN}）</button></div>
+    <button class="pill go" id="goBtn">スタート</button>`;
+  showView('setup');
+}
+
+// ---------- quiz build ----------
+function start(d, mode, n, weakOnly, pool) {
+  deck = d;
+  let items = pool || (weakOnly ? d.items.filter(i => isWeak(i.id)) : d.items);
+  if (!items.length) items = d.items;
+  items = shuffle(items);
+  if (n) items = items.slice(0, n);
+  Q = { d, mode, items, i: 0, ok: 0, miss: [], zoom: innerWidth < 700 };
+  renderQ();
+  showView('quiz');
+}
+function nearby(list, idx, span) {
+  const lo = Math.max(0, idx - span), hi = Math.min(list.length, idx + span + 1);
+  return list.slice(lo, hi).filter((_, k) => lo + k !== idx);
+}
+function options(item) {
+  const d = Q.d, m = Q.mode;
+  let txt, pool;
+  if (m === 'map4' || m === 'desc4') {
+    const kind = it => /^[❶-❿⓫⓬]/.test(it.label) ? 'L' : 'N';
+    const suf = it => (it.name.match(/(海峡|半島|湾|海|岬|崎|埼)$/) || [''])[0];
+    let same = d.items.filter(it => it !== item && kind(it) === kind(item));
+    const ss = same.filter(it => suf(it) === suf(item));
+    pool = shuffle(ss.length >= 3 ? ss : same);
+    txt = it => it.name;
+  } else if (m === 'p4') {
+    const idx = D.people.indexOf(item); pool = shuffle(nearby(D.people, idx, 7)); txt = it => it.name;
+  } else if (m === 'y4') {
+    const idx = D.years.indexOf(item); pool = shuffle(nearby(D.years, idx, 4)); txt = it => String(it.year) + '年';
+  } else if (m === 'e4') {
+    const idx = D.years.indexOf(item); pool = shuffle(nearby(D.years, idx, 5)); txt = it => it.ev;
+  } else if (m === 'f4') { pool = shuffle(D.fest.filter(f => f !== item)); txt = it => it.name;
+  } else if (m === 'r4') { pool = shuffle(D.fest.filter(f => f.region !== item.region)); txt = it => it.region; }
+  const seen = new Set([txt(item)]), opts = [{ t: txt(item), ok: true, it: item }];
+  for (const it of pool) { const t = txt(it); if (!seen.has(t)) { seen.add(t); opts.push({ t, ok: false, it }); } if (opts.length === 4) break; }
+  return shuffle(opts);
+}
+
+// ---------- rendering pieces ----------
+function mapHTML(g, rings, zoomOn, focus) {
+  const scale = zoomOn ? 2.1 : 1;
+  let left = 0, top = 0;
+  if (zoomOn && focus) {
+    left = Math.min(0, Math.max(1 - scale, 0.5 - focus.x * scale)) * 100;
+    top = Math.min(0, Math.max(1 - scale, 0.5 - focus.y * scale));
+  }
+  const ringsH = rings.map(r => `<span class="ring ${r.cls || ''}" style="left:${r.x * 100}%;top:${r.y * 100}%"></span>`).join('');
+  return `<div class="map" id="mapbox" style="aspect-ratio:${1 / g.ratio}">
+    <div class="in" id="mapin" style="width:${scale * 100}%;left:${left}%;top:${top * 100}%">
+      <img src="${g.img}" alt="${esc(g.title)}の地図" draggable="false">${ringsH}</div>
+    ${focus || zoomOn ? `<button class="zoom" id="zoomBtn">${zoomOn ? '全体を見る' : '拡大する'}</button>` : ''}</div>`;
+}
+function fixTop() {}
+function answerBlock(item) {
+  const d = Q.d.id;
+  if (Q.d.sec === 'geo') return { nm: item.label + ' ' + item.name, fu: item.furi, ex: [item.desc, item.note].filter(Boolean).join(' ') };
+  if (d === 'people') return { nm: item.name, fu: item.furi, ex: item.era + '時代' };
+  if (d === 'years') return { nm: item.year + '年', fu: '', ex: item.ev, goro: item.goro };
+  return { nm: item.name, fu: '', ex: item.region + ' ・ ' + item.desc };
+}
+function questionHTML(item) {
+  const m = Q.mode, d = Q.d;
+  if (d.sec === 'geo') {
+    if (m === 'tap') return `<div class="qtext"><span class="big">${esc(item.name)}</span><br><span style="font-size:15px;color:var(--sub)">${esc(item.furi)}　はどこ？ 地図をタップ</span></div>`;
+    if (m === 'desc4') return `<div class="qtext">${esc(item.desc)}</div>`;
+    return `<div class="qtext">${esc(item.label)} の名前は？</div>`;
+  }
+  if (d.id === 'people') return `<div class="qtext">${esc(item.q)}</div>`;
+  if (d.id === 'years') {
+    if (m === 'e4') return `<div class="qtext"><span class="big">${item.year}年</span><br>このとしのできごとは？</div>`;
+    if (m === 'sort') return `<div class="qtext">古いじゅんにタップしよう</div>`;
+    return `<div class="qtext">${esc(item.ev)}<br><span style="font-size:15px;color:var(--sub)">何年？</span></div>`;
+  }
+  if (m === 'r4') return `<div class="qtext"><span class="big" style="font-size:clamp(26px,7vw,36px)">${esc(item.name)}</span><br>が行われるのはどこ？</div>`;
+  return `<div class="qtext">${esc(item.desc)}</div>`;
+}
+
+function renderQ() {
+  const item = Q.items[Q.i], m = Q.mode, d = Q.d;
+  Q.done = false; Q.pick = null; Q.order = [];
+  const g = d.map;
+  let mapPart = '';
+  if (g && (m === 'map4' || m === 'card')) mapPart = mapHTML(g, [{ x: item.x, y: item.y }], Q.zoom, item);
+  if (g && m === 'tap') mapPart = mapHTML(g, [], false, null);
+  let body = '';
+  if (m === 'card') {
+    const a = answerBlock(item);
+    body = `<div class="sheetbox" id="sheet" role="button" tabindex="0" aria-label="赤シートをめくる">
+      <div class="ans"><div class="nm">${esc(a.nm)}</div>${a.fu ? `<div class="fu">${esc(a.fu)}</div>` : ''}${a.ex ? `<div class="ex">${esc(a.ex)}</div>` : ''}${a.goro ? `<div class="ex" style="font-weight:700">${esc(a.goro)}</div>` : ''}</div>
+      <div class="red">タップしてめくる</div></div>
+      <div class="acts" id="selfActs" hidden><button class="selfbtn o" data-self="1">○ 書けた</button><button class="selfbtn x" data-self="0">× まだ</button></div>`;
+  } else if (m === 'tap') {
+    body = `<div class="acts"><button class="pill" id="tapOk" disabled style="opacity:.45">ここにする</button></div>`;
+  } else if (m === 'sort') {
+    const idx = D.years.indexOf(item);
+    let set = [item, ...shuffle(D.years.filter(y => y !== item && Math.abs(D.years.indexOf(y) - idx) <= 10)).slice(0, 3)];
+    Q.sortSet = shuffle(set);
+    body = `<div class="order" id="order">${Q.sortSet.map((y, k) => `<button class="ch" data-k="${k}"><span class="n"></span><span>${esc(y.ev)}</span></button>`).join('')}</div>`;
+  } else {
+    Q.opts = options(item);
+    const long = Q.opts.some(o => o.t.length > 12);
+    body = `<div class="choices ${long ? 'one' : ''}" id="choices">${Q.opts.map((o, k) => `<button class="ch" data-k="${k}">${esc(o.t)}</button>`).join('')}</div>`;
+  }
+  $('#quiz').innerHTML = `<div class="qtop"><span>${esc(d.title)}</span><div class="bar"><i style="width:${Q.i / Q.items.length * 100}%"></i></div><span>${Q.i + 1} / ${Q.items.length}</span></div>
+    ${questionHTML(item)}${mapPart}${body}<div id="fb"></div>
+    <div class="kbd">キーボード：1〜4で選ぶ ・ Enterで次へ</div>`;
+  fixTop();
+}
+
+function feedback(ok, item, extra) {
+  Q.done = true;
+  mark(item.id, ok);
+  if (ok) Q.ok++; else Q.miss.push(item);
+  const a = Q.mode === 'sort' ? { nm: '正しい順', fu: '', ex: '' } : answerBlock(item);
+  $('#fb').innerHTML = `<div class="fb"><div class="v ${ok ? 'ok' : 'ng'}">${ok ? '○ 正解！' : '× ざんねん'}</div>
+    <div><span class="nm">${esc(a.nm)}</span>${a.fu ? `<span class="fu">${esc(a.fu)}</span>` : ''}</div>
+    ${a.ex ? `<div class="ex">${esc(a.ex)}</div>` : ''}${extra || ''}${a.goro ? `<div class="goro">語呂：${esc(a.goro)}</div>` : ''}</div>
+    <div class="acts"><button class="pill" id="nextBtn">${Q.i + 1 < Q.items.length ? 'つぎへ' : '結果を見る'}</button></div>`;
+  $('#nextBtn').focus({ preventScroll: true });
+  $('#nextBtn').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+function next() {
+  if (Q.i + 1 < Q.items.length) { Q.i++; renderQ(); window.scrollTo({ top: 0 }); }
+  else renderResult();
+}
+function choose(k) {
+  if (Q.done) return;
+  const o = Q.opts[k], item = Q.items[Q.i];
+  document.querySelectorAll('#choices .ch').forEach((b, j) => { b.disabled = true; if (Q.opts[j].ok) b.classList.add('ok'); else if (j === k) b.classList.add('ng'); });
+  if (Q.d.map && Q.mode === 'desc4') {
+    $('#fb').insertAdjacentHTML('beforebegin', mapHTML(Q.d.map, [{ x: item.x, y: item.y, cls: 'ok' }], false, null));
+    fixTop();
+  }
+  feedback(o.ok, item);
+}
+function tapMap(ev) {
+  if (Q.done || Q.mode !== 'tap') return;
+  const box = $('#mapin').getBoundingClientRect();
+  const px = (ev.clientX - box.left) / box.width, py = (ev.clientY - box.top) / box.height;
+  let best = null, bd = 1e9;
+  for (const it of Q.d.items) { if (it.x == null) continue; const dd = (it.x - px) ** 2 + ((it.y - py) * Q.d.map.ratio) ** 2; if (dd < bd) { bd = dd; best = it; } }
+  if (!best) return;
+  Q.pick = best;
+  const inn = $('#mapin'); inn.querySelectorAll('.ring').forEach(r => r.remove());
+  inn.insertAdjacentHTML('beforeend', `<span class="ring pick" style="left:${best.x * 100}%;top:${best.y * 100}%"></span>`);
+  const b = $('#tapOk'); b.disabled = false; b.style.opacity = 1; b.textContent = best.label + ' にする';
+}
+function confirmTap() {
+  const item = Q.items[Q.i], ok = Q.pick === item;
+  const inn = $('#mapin');
+  inn.insertAdjacentHTML('beforeend', `<span class="ring ok" style="left:${item.x * 100}%;top:${item.y * 100}%"></span>`);
+  $('#tapOk').parentElement.remove();
+  feedback(ok, item, ok ? '' : `<div class="ex">あなたが選んだのは ${esc(Q.pick.label)}（${esc(Q.pick.name)}）。正しい場所は緑の輪。</div>`);
+}
+function sortTap(k) {
+  if (Q.done || Q.order.includes(k)) return;
+  Q.order.push(k);
+  const btns = document.querySelectorAll('#order .ch');
+  btns[k].classList.add('sel'); btns[k].querySelector('.n').textContent = Q.order.length;
+  if (Q.order.length < Q.sortSet.length) return;
+  const picked = Q.order.map(j => Q.sortSet[j]);
+  const right = Q.sortSet.slice().sort((a, b) => a.year - b.year);
+  const ok = picked.every((y, j) => y === right[j]);
+  btns.forEach((b, j) => { b.disabled = true; const y = Q.sortSet[j]; b.classList.add(right.indexOf(y) === Q.order.indexOf(j) ? 'ok' : 'ng'); b.querySelector('span:last-child').textContent = `${y.year}年　${y.ev}`; });
+  Q.done = true;
+  for (const y of Q.sortSet) if (y !== Q.items[Q.i]) mark(y.id, ok);
+  feedback(ok, Q.items[Q.i], right.map((y, j) => `<div class="ex">${j + 1}. <b>${y.year}年</b>　${esc(y.ev)}<br><span style="color:var(--sub);font-size:13px">語呂：${esc(y.goro)}</span></div>`).join(''));
+}
+
+// ---------- result ----------
+function renderResult() {
+  const n = Q.items.length, pct = Math.round(Q.ok / n * 100);
+  const word = pct === 100 ? 'パーフェクト！' : pct >= 80 ? 'よくできました' : pct >= 50 ? 'あと少し' : 'もう一回やってみよう';
+  const row = it => { const a = answerBlock(it); const q = Q.d.sec === 'geo' ? it.label : Q.d.id === 'people' ? it.q : Q.d.id === 'years' ? it.ev : it.desc; return `<li><span class="q">${esc(q)}</span><span class="a">${esc(a.nm)}</span></li>`; };
+  $('#result').innerHTML = `<h2>${word}</h2><p class="lead" style="color:var(--sub);margin:0 0 8px">${esc(Q.d.title)}</p>
+    <div class="score">${Q.ok}<small> / ${n}問</small></div>
+    ${Q.miss.length ? `<div class="label">まちがえた問題</div><ul class="misslist">${Q.miss.map(row).join('')}</ul>` : ''}
+    <div class="acts">${Q.miss.length ? '<button class="pill" id="retryMiss">まちがえた問題をもう一度</button>' : ''}<button class="pill ghost" id="again">同じ設定でもう一度</button></div>
+    <div class="acts"><button class="pill ghost" id="toHome">メニューへ</button></div>`;
+  showView('result');
+}
+
+// ---------- events ----------
+document.addEventListener('click', e => {
+  const t = e.target.closest('button,[data-deck],#sheet,#mapbox');
+  if (!t) return;
+  if (t.dataset.deck) return openSetup(DECKS.find(d => d.id === t.dataset.deck));
+  if (t.id === 'homeBtn' || t.id === 'toHome') return renderHome();
+  if (t.dataset.mode) { cfg.mode = t.dataset.mode; return openSetup(deck); }
+  if (t.dataset.n != null) { cfg.n = +t.dataset.n; return openSetup(deck); }
+  if (t.dataset.w != null) { cfg.weak = t.dataset.w === '1'; return openSetup(deck); }
+  if (t.id === 'goBtn') return start(deck, cfg.mode, cfg.n, cfg.weak);
+  if (t.id === 'zoomBtn') { e.stopPropagation(); Q.zoom = !Q.zoom; const item = Q.items[Q.i]; const old = $('#mapbox'); const tmp = document.createElement('div'); tmp.innerHTML = mapHTML(Q.d.map, [...old.querySelectorAll('.ring')].map(r => ({ x: parseFloat(r.style.left) / 100, y: parseFloat(r.style.top) / 100, cls: r.classList.contains('ok') ? 'ok' : '' })), Q.zoom, item); old.replaceWith(tmp.firstElementChild); fixTop(); return; }
+  if (t.id === 'mapbox') return tapMap(e);
+  if (t.closest('#choices')) return choose(+t.dataset.k);
+  if (t.closest('#order')) return sortTap(+t.dataset.k);
+  if (t.id === 'tapOk') return confirmTap();
+  if (t.id === 'sheet') { t.classList.add('open'); $('#selfActs').hidden = false; return; }
+  if (t.dataset.self != null) { document.querySelectorAll('.selfbtn').forEach(b => b.disabled = true); return feedback(t.dataset.self === '1', Q.items[Q.i]); }
+  if (t.id === 'nextBtn') return next();
+  if (t.id === 'retryMiss') return start(Q.d, Q.mode, 0, false, Q.miss);
+  if (t.id === 'again') return start(Q.d, Q.mode, cfg ? cfg.n : 10, cfg ? cfg.weak : false);
+  if (t.id === 'weakAll') {
+    const ds = DECKS.filter(d => d.items.some(i => isWeak(i.id)));
+    const d = ds.sort((a, b) => b.items.filter(i => isWeak(i.id)).length - a.items.filter(i => isWeak(i.id)).length)[0];
+    cfg = { deck: d.id, mode: d.modes[0].k, n: 0, weak: true };
+    return openSetup(d);
+  }
+  if (t.id === 'resetBtn') {
+    if (t.dataset.arm) { ST = {}; save(); return renderHome(); }
+    t.dataset.arm = 1; t.textContent = 'もう一度押すと消えます'; return;
+  }
+});
+document.addEventListener('keydown', e => {
+  if ($('#quiz').hidden || !Q) return;
+  if (/^[1-4]$/.test(e.key)) { const k = +e.key - 1; if (Q.mode === 'sort') sortTap(k); else if ($('#choices')) choose(k); }
+  else if (e.key === 'Enter' || e.key === ' ') {
+    if (Q.done) { e.preventDefault(); next(); }
+    else if (Q.mode === 'card') { e.preventDefault(); $('#sheet').classList.add('open'); $('#selfActs').hidden = false; }
+  }
+});
+addEventListener('resize', () => { if (!$('#quiz').hidden) fixTop(); });
+
+fetch('data.json').then(r => r.json()).then(j => {
+  D = j;
+  D.geo.forEach(g => g.items.forEach(it => it.sheet = g.id));
+  DECKS = decks();
+  renderHome();
+}).catch(() => { $('#home').innerHTML = '<p style="margin-top:24px">問題データを読みこめませんでした。ページを開き直してください。</p>'; });
+}
+</script>
+</body>
+</html>
