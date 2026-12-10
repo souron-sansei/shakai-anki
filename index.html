@@ -234,27 +234,46 @@ function nearby(list, idx, span) {
   const lo = Math.max(0, idx - span), hi = Math.min(list.length, idx + span + 1);
   return list.slice(lo, hi).filter((_, k) => lo + k !== idx);
 }
+// 近いもの（地図上の距離・時代・年）から順にまぎらわしい選択肢を選ぶ
+function pickNear(cands, dist, txt, exclude, n) {
+  const ranked = cands.map(c => ({ c, d: dist(c) + Math.random() * 0.8 })).sort((a, b) => a.d - b.d);
+  const seen = new Set(exclude), out = [];
+  for (const r of ranked.slice(0, n + 2).concat(ranked.slice(n + 2))) {
+    const t = txt(r.c); if (seen.has(t)) continue; seen.add(t); out.push(r.c); if (out.length === n) break;
+  }
+  return out;
+}
 function options(item) {
   const d = Q.d, m = Q.mode;
-  let txt, pool;
+  let txt, picks;
   if (m === 'map4' || m === 'desc4') {
     const kind = it => /^[❶-❿⓫⓬]/.test(it.label) ? 'L' : 'N';
     const suf = it => (it.name.match(/(海峡|半島|湾|海|岬|崎|埼)$/) || [''])[0];
-    let same = d.items.filter(it => it !== item && kind(it) === kind(item));
+    const same = d.items.filter(it => it !== item && kind(it) === kind(item));
     const ss = same.filter(it => suf(it) === suf(item));
-    pool = shuffle(ss.length >= 3 ? ss : same);
+    const pool = ss.length >= 3 ? ss : same;
     txt = it => it.name;
+    const dist = it => (it.x == null || item.x == null) ? 9 : Math.hypot(it.x - item.x, (it.y - item.y) * d.map.ratio) * 12;
+    picks = pickNear(pool, dist, txt, [item.name], 3);
   } else if (m === 'p4') {
-    const idx = D.people.indexOf(item); pool = shuffle(nearby(D.people, idx, 7)); txt = it => it.name;
+    txt = it => it.name;
+    const all = D.people.concat(D.decoys).filter(p => p.name !== item.name);
+    const dist = p => Math.abs(p.pos - item.pos) / 6;
+    picks = pickNear(all.filter(p => p.type === item.type), dist, txt, [item.name], 3);
+    if (picks.length < 3) picks = picks.concat(pickNear(all, dist, txt, [item.name, ...picks.map(txt)], 3 - picks.length));
   } else if (m === 'y4') {
-    const idx = D.years.indexOf(item); pool = shuffle(nearby(D.years, idx, 4)); txt = it => String(it.year) + '年';
+    txt = it => String(it.year) + '年';
+    picks = pickNear(D.years.filter(y => y !== item), y => Math.abs(y.year - item.year) / 15, txt, [txt(item)], 3);
   } else if (m === 'e4') {
-    const idx = D.years.indexOf(item); pool = shuffle(nearby(D.years, idx, 5)); txt = it => it.ev;
-  } else if (m === 'f4') { pool = shuffle(D.fest.filter(f => f !== item)); txt = it => it.name;
-  } else if (m === 'r4') { pool = shuffle(D.fest.filter(f => f.region !== item.region)); txt = it => it.region; }
-  const seen = new Set([txt(item)]), opts = [{ t: txt(item), ok: true, it: item }];
-  for (const it of pool) { const t = txt(it); if (!seen.has(t)) { seen.add(t); opts.push({ t, ok: false, it }); } if (opts.length === 4) break; }
-  return shuffle(opts);
+    txt = it => it.ev;
+    picks = pickNear(D.years.filter(y => y !== item), y => Math.abs(y.year - item.year) / 15, txt, [item.ev], 3);
+  } else if (m === 'f4') {
+    txt = it => it.name; picks = shuffle(D.fest.filter(f => f !== item)).slice(0, 3);
+  } else if (m === 'r4') {
+    txt = it => it.region; const i0 = D.fest.indexOf(item);
+    picks = pickNear(D.fest.filter(f => f.region !== item.region), f => Math.abs(D.fest.indexOf(f) - i0) / 2, txt, [item.region], 3);
+  }
+  return shuffle([{ t: txt(item), ok: true, it: item }, ...picks.map(it => ({ t: txt(it), ok: false, it }))]);
 }
 
 // ---------- rendering pieces ----------
@@ -316,7 +335,9 @@ function renderQ() {
     const idx = D.years.indexOf(item);
     let set = [item, ...shuffle(D.years.filter(y => y !== item && Math.abs(D.years.indexOf(y) - idx) <= 10)).slice(0, 3)];
     Q.sortSet = shuffle(set);
-    body = `<div class="order" id="order">${Q.sortSet.map((y, k) => `<button class="ch" data-k="${k}"><span class="n"></span><span>${esc(y.ev)}</span></button>`).join('')}</div>`;
+    body = `<div class="order" id="order">${Q.sortSet.map((y, k) => `<button class="ch" data-k="${k}"><span class="n"></span><span>${esc(y.ev)}</span></button>`).join('')}</div>
+      <p style="font-size:13px;color:var(--sub);margin:8px 0 0">番号のついたものをもう一度タップすると、そこから先を取り消せます。</p>
+      <div class="acts" id="sortActs"><button class="pill ghost" id="sortReset">やり直す</button><button class="pill" id="sortCheck" disabled style="opacity:.45">こたえあわせ</button></div>`;
   } else {
     Q.opts = options(item);
     const long = Q.opts.some(o => o.t.length > 12);
@@ -374,16 +395,26 @@ function confirmTap() {
   feedback(ok, item, ok ? '' : `<div class="ex">あなたが選んだのは ${esc(Q.pick.label)}（${esc(Q.pick.name)}）。正しい場所は緑の輪。</div>`);
 }
 function sortTap(k) {
-  if (Q.done || Q.order.includes(k)) return;
-  Q.order.push(k);
+  if (Q.done) return;
+  const at = Q.order.indexOf(k);
+  if (at >= 0) Q.order = Q.order.slice(0, at); else Q.order.push(k);
+  sortPaint();
+}
+function sortPaint() {
+  document.querySelectorAll('#order .ch').forEach((b, j) => {
+    const n = Q.order.indexOf(j); b.classList.toggle('sel', n >= 0); b.querySelector('.n').textContent = n >= 0 ? n + 1 : '';
+  });
+  const c = $('#sortCheck'), full = Q.order.length === Q.sortSet.length;
+  c.disabled = !full; c.style.opacity = full ? 1 : .45;
+}
+function sortCheck() {
+  if (Q.done || Q.order.length < Q.sortSet.length) return;
   const btns = document.querySelectorAll('#order .ch');
-  btns[k].classList.add('sel'); btns[k].querySelector('.n').textContent = Q.order.length;
-  if (Q.order.length < Q.sortSet.length) return;
   const picked = Q.order.map(j => Q.sortSet[j]);
   const right = Q.sortSet.slice().sort((a, b) => a.year - b.year);
   const ok = picked.every((y, j) => y === right[j]);
   btns.forEach((b, j) => { b.disabled = true; const y = Q.sortSet[j]; b.classList.add(right.indexOf(y) === Q.order.indexOf(j) ? 'ok' : 'ng'); b.querySelector('span:last-child').textContent = `${y.year}年　${y.ev}`; });
-  Q.done = true;
+  $('#sortActs').remove();
   for (const y of Q.sortSet) if (y !== Q.items[Q.i]) mark(y.id, ok);
   feedback(ok, Q.items[Q.i], right.map((y, j) => `<div class="ex">${j + 1}. <b>${y.year}年</b>　${esc(y.ev)}<br><span style="color:var(--sub);font-size:13px">語呂：${esc(y.goro)}</span></div>`).join(''));
 }
@@ -416,6 +447,8 @@ document.addEventListener('click', e => {
   if (t.closest('#choices')) return choose(+t.dataset.k);
   if (t.closest('#order')) return sortTap(+t.dataset.k);
   if (t.id === 'tapOk') return confirmTap();
+  if (t.id === 'sortReset') { Q.order = []; return sortPaint(); }
+  if (t.id === 'sortCheck') return sortCheck();
   if (t.id === 'sheet') { t.classList.add('open'); $('#selfActs').hidden = false; return; }
   if (t.dataset.self != null) { document.querySelectorAll('.selfbtn').forEach(b => b.disabled = true); return feedback(t.dataset.self === '1', Q.items[Q.i]); }
   if (t.id === 'nextBtn') return next();
@@ -437,6 +470,7 @@ document.addEventListener('keydown', e => {
   if (/^[1-4]$/.test(e.key)) { const k = +e.key - 1; if (Q.mode === 'sort') sortTap(k); else if ($('#choices')) choose(k); }
   else if (e.key === 'Enter' || e.key === ' ') {
     if (Q.done) { e.preventDefault(); next(); }
+    else if (Q.mode === 'sort') { e.preventDefault(); sortCheck(); }
     else if (Q.mode === 'card') { e.preventDefault(); $('#sheet').classList.add('open'); $('#selfActs').hidden = false; }
   }
 });
